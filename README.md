@@ -10,13 +10,13 @@ schedule data from state Medicaid portals. Currently supports **Michigan
 
 All configuration lives in SQL Server:
 
-| What changes | Where |
-|---|---|
-| Add / change a URL, path, timeout | `UPDATE dbo.state_config` |
-| Enable / disable a segment | `UPDATE dbo.fee_schedule_segments SET is_active = 0/1` |
-| Add a new segment | `INSERT INTO dbo.fee_schedule_segments` |
-| Add a new state (same portal type) | `INSERT INTO dbo.state_config` + segments |
-| Add a new state (new portal type) | Above + new strategy class + one registry entry |
+| What changes                       | Where                                                    |
+| ---------------------------------- | -------------------------------------------------------- |
+| Add / change a URL, path, timeout  | `UPDATE dbo.state_config`                              |
+| Enable / disable a segment         | `UPDATE dbo.fee_schedule_segments SET is_active = 0/1` |
+| Add a new segment                  | `INSERT INTO dbo.fee_schedule_segments`                |
+| Add a new state (same portal type) | `INSERT INTO dbo.state_config` + segments              |
+| Add a new state (new portal type)  | Above + new strategy class + one registry entry          |
 
 ---
 
@@ -91,28 +91,28 @@ python download_report.py --state MI   # MI report only
 
 ### `dbo.state_config` — Runtime configuration per state
 
-| Column | Type | Description |
-|---|---|---|
-| state_abbr | NVARCHAR(10) | e.g. `'MI'`, `'NJ'` |
-| state_name | NVARCHAR(100) | e.g. `'Michigan'` |
-| is_active | BIT | 0 = skip this state |
-| nav_strategy | NVARCHAR(50) | maps to strategy class: `'MI'`, `'NJ'` |
-| root_url | NVARCHAR(500) | portal starting URL |
-| download_root | NVARCHAR(1000) | local folder for downloaded files |
-| headless | BIT | Playwright headless mode |
-| timeout_ms | INT | Playwright page timeout |
-| extra_config | NVARCHAR(MAX) | JSON: state-specific params |
+| Column        | Type           | Description                               |
+| ------------- | -------------- | ----------------------------------------- |
+| state_abbr    | NVARCHAR(10)   | e.g.`'MI'`, `'NJ'`                    |
+| state_name    | NVARCHAR(100)  | e.g.`'Michigan'`                        |
+| is_active     | BIT            | 0 = skip this state                       |
+| nav_strategy  | NVARCHAR(50)   | maps to strategy class:`'MI'`, `'NJ'` |
+| root_url      | NVARCHAR(500)  | portal starting URL                       |
+| download_root | NVARCHAR(1000) | local folder for downloaded files         |
+| headless      | BIT            | Playwright headless mode                  |
+| timeout_ms    | INT            | Playwright page timeout                   |
+| extra_config  | NVARCHAR(MAX)  | JSON: state-specific params               |
 
 ### `dbo.fee_schedule_segments` — Segment master (replaces Excel files)
 
-| Column | Type | Description |
-|---|---|---|
-| state_abbr | NVARCHAR(10) | state filter |
-| fee_id | NVARCHAR(50) | CSRA fee identifier |
-| primary_fs | NVARCHAR(500) | fee schedule page / category |
+| Column     | Type          | Description                          |
+| ---------- | ------------- | ------------------------------------ |
+| state_abbr | NVARCHAR(10)  | state filter                         |
+| fee_id     | NVARCHAR(50)  | CSRA fee identifier                  |
+| primary_fs | NVARCHAR(500) | fee schedule page / category         |
 | fs_segment | NVARCHAR(500) | specific dropdown / download section |
-| is_active | BIT | 0 = skip this segment |
-| sort_order | INT | processing order (lower = first) |
+| is_active  | BIT           | 0 = skip this segment                |
+| sort_order | INT           | processing order (lower = first)     |
 
 ### `dbo.downloaded_files` — Deduplication tracker
 
@@ -184,3 +184,6 @@ VALUES ('TX', 'TX00001234', 'Physician Services', 'Anesthesia', 1);
 
 All fields have sensible defaults so the JSON can be `{}` or `NULL` if
 the defaults are acceptable.
+
+
+mkdir "Fee Schedule Combined" && cd "Fee Schedule Combined" && mkdir downloads\MI downloads\NJ logs strategies && type nul > config.py && type nul > config_data.xlsx && type nul > db_setup.py && type nul > download_report.py && type nul > excel_extractor.py && type nul > helpers.py && type nul > logger.py && type nul > README.md && type nul > requirements.txt && type nul > scraper.py && type nul > seed_from_excel.py && type nul > .gitignore && type nul > strategies\__init__.py && type nul > strategies\base_strategy.py && type nul > strategies\mi_strategy.py && type nul > strategies\nj_strategy.py
