@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import logging
 import os
-import re
 from datetime import datetime
 from urllib.parse import parse_qs, urljoin, urlparse
 
@@ -158,17 +157,62 @@ class NJStrategy(BaseStrategy):
     def _discover_download_links(self, page: Page,
                                  primary_fs: str,
                                  fs_segment: str) -> list[dict]:
-        """Collect all downloadable file links from the current NJMMIS page."""
-        entries = []
-        parsed  = urlparse(page.url)
-        domain  = f"{parsed.scheme}://{parsed.netloc}"
-        all_links = page.locator("a[href]")
-        count     = all_links.count()
-        log.debug("Found %d links on page.", count)
+        """
+        Collect downloadable links scoped to the <li class="body"> whose text
+        contains the segment name.
 
+        The NJMMIS page structure is:
+            <li class="body">
+              Procedure Master Listing - MCO Behavioral Health Integration
+              <a href="documentDownload.aspx?document=MCOBHIPhase1...pdf">- CY2025</a>
+            </li>
+
+        The segment name appears as PLAIN TEXT inside the <li>, not in the link.
+        Links in that <li> have generic labels like "- CY2025".
+        We must scope the link collection to the matching <li> container.
+        """
+        parsed = urlparse(page.url)
+        domain = f"{parsed.scheme}://{parsed.netloc}"
+
+        # Build the full heading text as it appears on the page
+        # e.g. "Procedure Master Listing - MCO Behavioral Health Integration"
+        full_heading = f"{primary_fs} {fs_segment}".strip()
+        log.info("Looking for <li> containing: %r", full_heading)
+
+        # Find all <li class="body"> elements
+        li_items = page.locator("li.body")
+        count = li_items.count()
+        log.debug("Found %d <li class='body'> elements on page.", count)
+
+        target_li = None
         for i in range(count):
             try:
-                anchor = all_links.nth(i)
+                li = li_items.nth(i)
+                text = li.inner_text(timeout=3000)
+                # Check if this <li> contains the segment name (case-insensitive)
+                if fs_segment.lower() in text.lower():
+                    target_li = li
+                    log.info("Matched <li> #%d with text preview: %r", i,
+                             text[:100].replace("\n", " "))
+                    break
+            except Exception:
+                continue
+
+        if target_li is None:
+            log.warning("No <li class='body'> found containing %r — "
+                        "falling back to full-page link scan.", fs_segment)
+            # Fallback: return empty so _scrape_segment skips safely
+            return []
+
+        # Collect links from within the matched <li> only
+        entries = []
+        anchors = target_li.locator("a[href]")
+        a_count = anchors.count()
+        log.info("Found %d link(s) inside the matched <li>.", a_count)
+
+        for i in range(a_count):
+            try:
+                anchor = anchors.nth(i)
                 href   = anchor.get_attribute("href", timeout=3000) or ""
                 label  = anchor.inner_text(timeout=3000).strip()
             except Exception:
@@ -196,11 +240,10 @@ class NJStrategy(BaseStrategy):
             if not label:
                 label = filename_from_url(full_url)
 
+            log.info("    Found: %r  ->  %s", label, full_url)
             entries.append({"label": label, "url": full_url})
 
-        log.info("Found %d downloadable link(s) on page.", len(entries))
-        for e in entries:
-            log.debug("    %s -> %s", e['label'], e['url'])
+        log.info("Found %d downloadable link(s) for segment '%s'.", len(entries), fs_segment)
         return entries
 
     def _scrape_segment(self, page: Page, fee_id: str,
@@ -213,20 +256,8 @@ class NJStrategy(BaseStrategy):
 
         entries = self._discover_download_links(page, primary_fs, fs_segment)
         if not entries:
-            log.warning("No downloadable entries found – skipping.")
+            log.warning("No downloadable entries found for segment '%s' – skipping.", fs_segment)
             return
-
-        # Narrow to entries whose label/URL contains segment keywords
-        seg_keywords = [
-            w for w in re.split(r"[\s/\-_]+", fs_segment.lower()) if len(w) > 2
-        ]
-        matched = [
-            e for e in entries
-            if any(kw in f"{e['label'].lower()} {e['url'].lower()}" for kw in seg_keywords)
-        ]
-        if matched:
-            log.info("Filtered to %d entries matching segment keywords.", len(matched))
-            entries = matched
 
         to_download = classify_entries(entries)
         if not to_download:
