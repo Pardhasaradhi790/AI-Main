@@ -241,7 +241,7 @@ class NJStrategy(BaseStrategy):
                 label = filename_from_url(full_url)
 
             log.info("    Found: %r  ->  %s", label, full_url)
-            entries.append({"label": label, "url": full_url})
+            entries.append({"label": label, "url": full_url, "href": href})
 
         log.info("Found %d downloadable link(s) for segment '%s'.", len(entries), fs_segment)
         return entries
@@ -303,8 +303,9 @@ class NJStrategy(BaseStrategy):
             log.info("Downloading %s%s -> %s", file_label, date_str, fname)
 
             try:
+                raw_href = entry.get("href", "")
                 with page.expect_download(timeout=self.timeout_ms) as dl_info:
-                    page.goto(file_url, wait_until="commit")
+                    page.locator(f"a[href='{raw_href}']").first.click()
                 download = dl_info.value
                 if download.failure():
                     log.error("Download failed: %s", download.failure())
