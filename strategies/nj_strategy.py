@@ -303,12 +303,13 @@ class NJStrategy(BaseStrategy):
             log.info("Downloading %s%s -> %s", file_label, date_str, fname)
 
             try:
-                response = page.request.get(file_url)
-                if not response.ok:
-                    log.error("HTTP %d – skipping.", response.status)
+                with page.expect_download(timeout=self.timeout_ms) as dl_info:
+                    page.goto(file_url, wait_until="commit")
+                download = dl_info.value
+                if download.failure():
+                    log.error("Download failed: %s", download.failure())
                     continue
-                with open(local_path, "wb") as f:
-                    f.write(response.body())
+                download.save_as(local_path)
                 log.info("Saved (%s bytes).", f"{os.path.getsize(local_path):,}")
             except Exception as exc:
                 log.error("Download failed: %s", exc)
