@@ -2,16 +2,32 @@
 strategies/nj_strategy.py — New Jersey NJMMIS fee schedule scraper strategy.
 
 Navigation flow (loaded from dbo.state_config):
-  1. navigate_initial: Go to njmmis.com → find 'Rate and Code Information'
-     link → click → accept the Terms of Use modal.  The page that loads
-     contains all downloadable files; no further navigation is needed.
-  2. run_group: Iterate over all segments for the group; for each segment
-     discover links on the already-loaded page, filter by keyword, classify
-     (newest file preferred), and download.
+  1. navigate_initial: Go to njmmis.com → click 'Rate and Code Information'
+     → accept the Terms of Use modal (checkbox + Continue button).
+     The Rate Information page that loads contains all downloadable files;
+     no further navigation is needed for any segment.
+  2. run_group: Iterate over all segments for the group.  For each segment,
+     _discover_download_links() finds the matching <li class="body"> element
+     whose plain text contains the segment name, then collects only the
+     download links (<a href="documentDownload.aspx?..."> ) inside that <li>.
+     The latest file is selected by classify_entries() and downloaded by
+     clicking the anchor element directly (page.expect_download + .click()),
+     which carries the browser session/cookies so the server accepts the request.
+
+Page structure on RateInformation.aspx:
+  <li class="body">
+    Procedure Master Listing - MCO Behavioral Health Integration
+    <a href="documentDownload.aspx?document=MCOBHIPhase1...pdf">- CY2025</a>
+  </li>
+
+  The segment name is PLAIN TEXT inside the <li> — NOT inside the <a> tag.
+  Link labels are generic (e.g. "- CY2025") and URLs use abbreviations
+  (e.g. MCOBHIPhase1...), so keyword matching on labels/URLs does not work.
+  Matching is done on the <li> text node instead.
 
 State-specific parameters read from extra_config JSON column:
-  terms_checkbox_id   -- id of the ToU checkbox  (default: "chkbx")
-  terms_button_id     -- id of the Continue button (default: "agreedToTermsBtn")
+  terms_checkbox_id   -- id of the Terms of Use checkbox  (default: "chkbx")
+  terms_button_id     -- id of the Continue button        (default: "agreedToTermsBtn")
 """
 
 from __future__ import annotations

@@ -75,6 +75,9 @@ _STATE_CONFIG_SEED = [
     ["NJ", "New Jersey",  1, "NJ", "https://www.njmmis.com",
      r"C:\Users\hemas\Downloads\Fee Schedule Combined\downloads\NJ",
      1, 100000, '{"terms_checkbox_id": "chkbx", "terms_button_id": "agreedToTermsBtn"}'],
+    ["FL", "Florida",     1, "FL", "https://ahca.myflorida.com/",
+     r"C:\Users\hemas\Downloads\Fee Schedule Combined\downloads\FL",
+     1, 120000, '{"search_term": "fee schedule", "result_keyword": "Provider Reimbursement Schedules"}'],
 ]
 
 _SEGMENT_SEED = [
@@ -123,6 +126,19 @@ _SEGMENT_SEED = [
     # ── NJ ─────────────────────────────────────────────────────────────────────────
     ["NJ","DZ00024649","Procedure Master Listing -","MCO Behavioral Health Integration",1,1],
     ["NJ","DZ00024652","Procedure Master Listing -","MCO Behavioral Health Integration",1,2],
+    # ── FL CZ00073855 (Practitioner Fee Schedule) ──────────────────────────────────
+    ["FL","CZ00073855","Practitioner Fee Schedule","Practitioner Fee Schedule",1,1],
+    # ── FL CZ00073481 (DME — multi-tab workbook) ───────────────────────────────────
+    ["FL","CZ00073481","Durable Medical Equipment and Medical Supply Services Provider Fee Schedule for All Medicaid Recipients","Continence",1,2],
+    ["FL","CZ00073481","Durable Medical Equipment and Medical Supply Services Provider Fee Schedule for All Medicaid Recipients","Nutritional",1,3],
+    ["FL","CZ00073481","Durable Medical Equipment and Medical Supply Services Provider Fee Schedule for All Medicaid Recipients","Accessibility",1,4],
+    ["FL","CZ00073481","Durable Medical Equipment and Medical Supply Services Provider Fee Schedule for All Medicaid Recipients","Respiratory",1,5],
+    ["FL","CZ00073481","Durable Medical Equipment and Medical Supply Services Provider Fee Schedule for All Medicaid Recipients","Orthotics-Prosthetics",1,6],
+    ["FL","CZ00073481","Durable Medical Equipment and Medical Supply Services Provider Fee Schedule for All Medicaid Recipients","Specialized",1,7],
+    ["FL","CZ00073481","Durable Medical Equipment and Medical Supply Services Provider Fee Schedule for All Medicaid Recipients","Surgically Implantable Devices",1,8],
+    # ── FL CZ00072919 (Radiology) ──────────────────────────────────────────────────
+    ["FL","CZ00072919","Radiology Fee Schedule","Radiology Fee Schedule",1,9],
+    ["FL","CZ00072919","Radiology Fee Schedule","Radiology Under 21 Fee Schedule",1,10],
 ]
 
 

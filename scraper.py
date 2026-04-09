@@ -15,6 +15,7 @@ Usage:
     python scraper.py                      # run all active states
     python scraper.py --state MI           # run Michigan only
     python scraper.py --state NJ           # run New Jersey only
+    python scraper.py --state FL           # run Florida only
     python scraper.py --status             # daily status for all states
     python scraper.py --status --state NJ  # daily status for NJ only
     python scraper.py --schedule           # repeat every 24 h (all states)
@@ -38,6 +39,7 @@ from helpers import (
 )
 from strategies.mi_strategy import MIStrategy
 from strategies.nj_strategy import NJStrategy
+from strategies.fl_strategy import FLStrategy
 
 log = logging.getLogger(__name__)
 
@@ -57,6 +59,7 @@ log = logging.getLogger(__name__)
 STRATEGY_REGISTRY = {
     "MI": MIStrategy,
     "NJ": NJStrategy,
+    "FL": FLStrategy,
 }
 
 

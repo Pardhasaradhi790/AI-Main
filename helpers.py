@@ -211,8 +211,16 @@ def record_extraction_metadata(conn, state_abbr: str, fee_id: str, primary_fs: s
 
 def upload_excel_to_db(conn, state_abbr: str, section_name: str, file_name: str,
                        local_path: str, fee_id: str = "", primary_fs: str = "",
-                       fs_segment: str = "", file_url: str = ""):
-    """Extract structured rows from the workbook and insert them into fee_schedule_data."""
+                       fs_segment: str = "", file_url: str = "",
+                       sheet_filter: list[str] | None = None):
+    """Extract structured rows from the workbook and insert them into fee_schedule_data.
+
+    sheet_filter -- optional list of sheet-name substrings (case-insensitive).
+                    When provided, only sheets whose name contains at least one
+                    of the substrings are processed.  Pass segment-specific tab
+                    keywords (e.g. ["Continence", "Nutritional"]) from the FL
+                    strategy so that each segment only loads its own data.
+    """
     file_size = os.path.getsize(local_path) if os.path.exists(local_path) else None
     try:
         extracted_rows = extract_workbook_rows(
@@ -221,6 +229,7 @@ def upload_excel_to_db(conn, state_abbr: str, section_name: str, file_name: str,
             primary_fs=primary_fs,
             fs_segment=fs_segment or section_name,
             file_url=file_url,
+            sheet_filter=sheet_filter,
         )
     except Exception as exc:
         record_extraction_metadata(
@@ -454,8 +463,9 @@ def heading_to_folder(heading: str) -> str:
 
 
 def filename_from_url(url: str) -> str:
+    from urllib.parse import unquote
     path = urlparse(url).path
-    return os.path.basename(path).split("?")[0]
+    return os.path.basename(unquote(path)).split("?")[0]
 
 
 # ─────────────────────────── DB maintenance ──────────────────────────

@@ -243,12 +243,25 @@ def extract_workbook_rows(
     primary_fs: str,
     fs_segment: str,
     file_url: str,
+    sheet_filter: list[str] | None = None,
 ) -> list[dict]:
+    """
+    Extract structured rows from an Excel workbook.
+
+    sheet_filter -- optional list of sheet-name substrings (case-insensitive).
+                    When provided, only sheets whose name contains at least one
+                    of the substrings are processed.  Used by FL strategy to
+                    scope extraction to the segment-specific tabs.
+    """
     file_name = os.path.basename(file_path)
     workbook = pd.ExcelFile(file_path, engine="openpyxl")
     extracted_rows: list[dict] = []
 
     for sheet_name in workbook.sheet_names:
+        if sheet_filter is not None:
+            low = sheet_name.lower()
+            if not any(f.lower() in low for f in sheet_filter):
+                continue
         tables = extract_tables_from_sheet(file_path, sheet_name)
         if not tables:
             continue
