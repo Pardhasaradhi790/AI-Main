@@ -175,6 +175,100 @@ def create_tables() -> None:
         );
     """)
 
+    # ── fl_fee_schedule_data ──────────────────────────────────────────
+    # Florida-specific table.  FL workbooks use three column layouts
+    # (DME Standard / SID / Practitioner+Radiology) that differ from the
+    # generic MI/NJ schema.  All three layouts share this single table;
+    # layout_type ('A', 'B', 'C') distinguishes them at query time.
+    cursor.execute("""
+        IF OBJECT_ID('dbo.fl_fee_schedule_data', 'U') IS NULL
+        CREATE TABLE dbo.fl_fee_schedule_data (
+            id                   BIGINT IDENTITY(1,1) PRIMARY KEY,
+            created_at           DATETIME2(0)    NOT NULL DEFAULT SYSUTCDATETIME(),
+            -- Provenance
+            state_abbr           CHAR(2)         NOT NULL,
+            fee_id               NVARCHAR(20)    NOT NULL,
+            primary_fs           NVARCHAR(500)   NOT NULL,
+            fs_segment           NVARCHAR(200)   NOT NULL,
+            file_name            NVARCHAR(500)   NOT NULL,
+            file_url             NVARCHAR(2000)  NOT NULL,
+            sheet_name           NVARCHAR(200)   NOT NULL,
+            row_number           INT             NOT NULL,
+            source_row_number    INT             NOT NULL,
+            -- 'A' = DME Standard (14-col)
+            -- 'B' = Surgically Implantable Devices (6-col)
+            -- 'C' = Practitioner / Radiology (6-7 col)
+            layout_type          CHAR(1)         NOT NULL,
+            -- Shared identifiers across all layouts
+            code                 NVARCHAR(50)    NULL,
+            modifier             NVARCHAR(20)    NULL,
+            age                  NVARCHAR(50)    NULL,
+            -- Rate columns
+            -- Layout A/B: Maximum Rate / Maximum Fee / Updated Fee
+            maximum_rate         DECIMAL(12, 4)  NULL,
+            -- Layout C only
+            fsi                  DECIMAL(12, 4)  NULL,
+            facility             DECIMAL(12, 4)  NULL,
+            pci                  DECIMAL(12, 4)  NULL,
+            tci                  DECIMAL(12, 4)  NULL,
+            -- Layout A flag columns (value = abbreviation or NULL)
+            orthopedic_specialty NVARCHAR(5)     NULL,
+            rental_only          NVARCHAR(5)     NULL,
+            rental_amount        DECIMAL(12, 4)  NULL,
+            daily_rental         NVARCHAR(5)     NULL,
+            units                INT             NULL,
+            manually_priced      NVARCHAR(5)     NULL,
+            bundled_code         NVARCHAR(5)     NULL,
+            by_report            NVARCHAR(5)     NULL,
+            time_limited         NVARCHAR(100)   NULL,
+            -- Shared across A / B / C
+            prior_authorization  NVARCHAR(20)    NULL,
+            limit_value          NVARCHAR(500)   NULL,
+            -- Extra columns not present in the known layout (JSON key-value store)
+            extra_fields         NVARCHAR(MAX)   NULL,
+            -- Full raw row as JSON for debugging
+            raw_row              NVARCHAR(MAX)   NULL
+        );
+    """)
+
+    # ── Migration: add extra_fields if the table already exists without it ──
+    cursor.execute("""
+        IF OBJECT_ID('dbo.fl_fee_schedule_data', 'U') IS NOT NULL
+           AND NOT EXISTS (
+               SELECT 1 FROM INFORMATION_SCHEMA.COLUMNS
+               WHERE TABLE_SCHEMA = 'dbo'
+                 AND TABLE_NAME   = 'fl_fee_schedule_data'
+                 AND COLUMN_NAME  = 'extra_fields'
+           )
+        ALTER TABLE dbo.fl_fee_schedule_data
+            ADD extra_fields NVARCHAR(MAX) NULL;
+    """)
+
+    # ── fl_sop_rules ─────────────────────────────────────────────────
+    # Stores SOP / policy rules extracted from the notes/information sheets
+    # inside each FL fee schedule workbook.  One row per rule per primary_fs.
+    #   DME:          'Fee Schedule Information' sheet
+    #   Practitioner: 'Practitioner Notes' sheet
+    #   Radiology:    '2026 Radiology Notes' sheet
+    cursor.execute("""
+        IF OBJECT_ID('dbo.fl_sop_rules', 'U') IS NULL
+        CREATE TABLE dbo.fl_sop_rules (
+            id              BIGINT IDENTITY(1,1) PRIMARY KEY,
+            created_at      DATETIME2(0)    NOT NULL DEFAULT SYSUTCDATETIME(),
+            state_abbr      CHAR(2)         NOT NULL,
+            fee_id          NVARCHAR(20)    NOT NULL,
+            primary_fs      NVARCHAR(500)   NOT NULL,
+            file_name       NVARCHAR(500)   NOT NULL,
+            file_url        NVARCHAR(2000)  NOT NULL,
+            sheet_name      NVARCHAR(200)   NOT NULL,
+            sort_order      INT             NOT NULL DEFAULT 0,
+            -- 'rule_number' = column letter (DME), rule number (Practitioner), NULL (Radiology)
+            rule_number     NVARCHAR(20)    NULL,
+            rule_title      NVARCHAR(500)   NULL,
+            rule_details    NVARCHAR(MAX)   NULL
+        );
+    """)
+
     conn.close()
     print("[+] All tables ensured.")
 

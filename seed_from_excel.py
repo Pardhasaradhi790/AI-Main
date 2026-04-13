@@ -137,8 +137,7 @@ _SEGMENT_SEED = [
     ["FL","CZ00073481","Durable Medical Equipment and Medical Supply Services Provider Fee Schedule for All Medicaid Recipients","Specialized",1,7],
     ["FL","CZ00073481","Durable Medical Equipment and Medical Supply Services Provider Fee Schedule for All Medicaid Recipients","Surgically Implantable Devices",1,8],
     # ── FL CZ00072919 (Radiology) ──────────────────────────────────────────────────
-    ["FL","CZ00072919","Radiology Fee Schedule","Radiology Fee Schedule",1,9],
-    ["FL","CZ00072919","Radiology Fee Schedule","Radiology Under 21 Fee Schedule",1,10],
+    ["FL","CZ00072919","Radiology Fee Schedule","2026 Radiology",1,9],
 ]
 
 

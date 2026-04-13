@@ -64,7 +64,8 @@ from helpers import (
     is_already_downloaded,
     is_excel_link,
     record_download,
-    upload_excel_to_db,
+    upload_fl_excel_to_db,
+    upload_fl_sop_rules,
 )
 from strategies.base_strategy import BaseStrategy
 
@@ -238,7 +239,15 @@ class FLStrategy(BaseStrategy):
             except Exception as exc:
                 log.error("Download error for '%s': %s", file_label, exc)
                 return
-
+        # ── SOP rules: extract notes sheet once per primary_fs group ───
+        if is_excel_link(file_url) or fname.lower().endswith((".xlsx", ".xls")):
+            try:
+                upload_fl_sop_rules(
+                    self.conn, self.state_abbr, local_path,
+                    fee_id=fee_id, primary_fs=primary_fs, file_url=file_url,
+                )
+            except Exception as exc:
+                log.warning("  Could not extract SOP rules: %s", exc)
         # ── Per-segment: load only the relevant sheets into DB ───────
         for segment in segments:
             log.info("  Processing segment: %s", segment)
@@ -256,13 +265,13 @@ class FLStrategy(BaseStrategy):
                 continue
 
             # sheet_filter: the segment name itself (and any common abbreviation).
-            # extract_workbook_rows matches if the sheet name CONTAINS the filter word.
+            # extract_fl_rows matches if the sheet name CONTAINS the filter word.
             sheet_filter = _segment_to_sheet_filter(segment)
             log.info("  sheet_filter for '%s': %s", segment, sheet_filter)
             try:
-                upload_excel_to_db(
+                upload_fl_excel_to_db(
                     self.conn, self.state_abbr,
-                    segment, fname, local_path,
+                    fname, local_path,
                     fee_id=fee_id, primary_fs=primary_fs,
                     fs_segment=segment, file_url=file_url,
                     sheet_filter=sheet_filter,
@@ -422,10 +431,9 @@ _SHEET_FILTER_OVERRIDES: dict[str, list[str]] = {
     "Orthotics-Prosthetics":        ["Orthotics", "Prosthetics"],
     "Specialized":                  ["Specialized"],
     "Surgically Implantable Devices": ["Surgically Implantable", "SID"],
-    "Radiology Under 21 Fee Schedule": ["Radiology Under 21", "Under 21"],
-    # Practitioner – single-tab workbook, no filter needed → None
+    # Practitioner / Radiology – single data tab, no filter needed → None
     "Practitioner Fee Schedule":    None,
-    "Radiology Fee Schedule":       None,
+    "2026 Radiology":               None,
 }
 
 

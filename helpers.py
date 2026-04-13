@@ -305,6 +305,146 @@ def upload_excel_to_db(conn, state_abbr: str, section_name: str, file_name: str,
     )
 
 
+def upload_fl_excel_to_db(conn, state_abbr: str, file_name: str, local_path: str,
+                          fee_id: str = "", primary_fs: str = "",
+                          fs_segment: str = "", file_url: str = "",
+                          sheet_filter: list[str] | None = None) -> None:
+    """
+    Extract rows from a Florida fee schedule workbook using fl_excel_extractor
+    and insert them into dbo.fl_fee_schedule_data.
+
+    Uses FL-specific layout detection (layouts A / B / C) instead of the
+    generic excel_extractor used for MI/NJ.
+
+    sheet_filter -- optional list of sheet-name substrings (case-insensitive).
+                    Passed through to extract_fl_rows() to scope extraction
+                    to the segment-relevant tab(s).
+    """
+    from fl_excel_extractor import extract_fl_rows
+
+    file_size = os.path.getsize(local_path) if os.path.exists(local_path) else None
+
+    try:
+        rows = extract_fl_rows(
+            local_path,
+            fee_id=fee_id,
+            primary_fs=primary_fs,
+            fs_segment=fs_segment,
+            file_url=file_url,
+            sheet_filter=sheet_filter,
+        )
+    except Exception as exc:
+        record_extraction_metadata(
+            conn, state_abbr, fee_id, primary_fs, fs_segment, file_url,
+            file_name, sheet_count=0, table_count=0, row_count=0,
+            status="error", error_message=str(exc)[:4000],
+            file_size_bytes=file_size,
+        )
+        raise
+
+    if not rows:
+        record_extraction_metadata(
+            conn, state_abbr, fee_id, primary_fs, fs_segment, file_url,
+            file_name, sheet_count=0, table_count=0, row_count=0,
+            status="empty", file_size_bytes=file_size,
+        )
+        log.warning("No extractable FL rows found in %s (segment=%s).", file_name, fs_segment)
+        return
+
+    sheet_names = {r["sheet_name"] for r in rows}
+
+    cursor = conn.cursor()
+    cursor.executemany(
+        """INSERT INTO dbo.fl_fee_schedule_data
+           (state_abbr, fee_id, primary_fs, fs_segment,
+            file_name, file_url, sheet_name,
+            row_number, source_row_number, layout_type,
+            code, modifier, age,
+            maximum_rate, fsi, facility, pci, tci,
+            orthopedic_specialty, rental_only, rental_amount, daily_rental,
+            units, manually_priced, bundled_code, by_report, time_limited,
+            prior_authorization, limit_value, extra_fields, raw_row)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        [
+            (
+                state_abbr,
+                r["fee_id"], r["primary_fs"], r["fs_segment"],
+                r["file_name"], r["file_url"], r["sheet_name"],
+                r["row_number"], r["source_row_number"], r["layout_type"],
+                r["code"], r["modifier"], r["age"],
+                r["maximum_rate"], r["fsi"], r["facility"], r["pci"], r["tci"],
+                r["orthopedic_specialty"], r["rental_only"], r["rental_amount"],
+                r["daily_rental"], r["units"], r["manually_priced"],
+                r["bundled_code"], r["by_report"], r["time_limited"],
+                r["prior_authorization"], r["limit_value"],
+                r.get("extra_fields"), r["raw_row"],
+            )
+            for r in rows
+        ],
+    )
+    conn.commit()
+    log.info("Uploaded %s → fl_fee_schedule_data (%d row(s), segment=%s).",
+             file_name, len(rows), fs_segment)
+
+    record_extraction_metadata(
+        conn, state_abbr, fee_id, primary_fs, fs_segment, file_url,
+        file_name, sheet_count=len(sheet_names), table_count=len(sheet_names),
+        row_count=len(rows), status="success", file_size_bytes=file_size,
+    )
+
+
+def upload_fl_sop_rules(conn, state_abbr: str, local_path: str,
+                        fee_id: str = "", primary_fs: str = "",
+                        file_url: str = "") -> None:
+    """
+    Extract SOP rules from the notes/information sheets of a FL workbook and
+    insert them into dbo.fl_sop_rules.
+
+    Replaces any previously loaded rules for the same (state_abbr, fee_id,
+    primary_fs, file_url) combination so re-runs stay idempotent.
+    """
+    from fl_excel_extractor import extract_fl_sop_rules
+
+    file_name = os.path.basename(local_path)
+
+    rules = extract_fl_sop_rules(
+        local_path,
+        fee_id=fee_id,
+        primary_fs=primary_fs,
+        file_url=file_url,
+    )
+
+    if not rules:
+        log.warning("No SOP rules found in %s.", file_name)
+        return
+
+    cursor = conn.cursor()
+    # Delete stale rows for this exact file version before re-inserting
+    cursor.execute(
+        "DELETE FROM dbo.fl_sop_rules "
+        "WHERE state_abbr=? AND fee_id=? AND primary_fs=? AND file_url=?",
+        state_abbr, fee_id, primary_fs, file_url,
+    )
+    cursor.executemany(
+        """INSERT INTO dbo.fl_sop_rules
+           (state_abbr, fee_id, primary_fs, file_name, file_url,
+            sheet_name, sort_order, rule_number, rule_title, rule_details)
+           VALUES (?,?,?,?,?,?,?,?,?,?)""",
+        [
+            (
+                state_abbr,
+                r["fee_id"], r["primary_fs"], r["file_name"], r["file_url"],
+                r["sheet_name"], r["sort_order"],
+                r["rule_number"], r["rule_title"], r["rule_details"],
+            )
+            for r in rules
+        ],
+    )
+    conn.commit()
+    log.info("Uploaded %d SOP rule(s) → fl_sop_rules (primary_fs=%s).",
+             len(rules), primary_fs)
+
+
 # ─────────────────────────── Date / file utilities ───────────────────
 
 MONTH_MAP = {
